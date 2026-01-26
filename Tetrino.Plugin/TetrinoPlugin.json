@@ -1,0 +1,13 @@
+{
+  "Author": "Tetrino Contributors",
+  "Name": "Tetrino Plugin",
+  "Punchline": "Minimal Dalamud plugin scaffold.",
+  "Description": "Provides a minimal plugin entry point and manifest for a Dalamud plugin.",
+  "InternalName": "TetrinoPlugin",
+  "AssemblyVersion": "0.1.0.0",
+  "DalamudApiLevel": 10,
+  "Tags": [
+    "sample",
+    "minimal"
+  ]
+}

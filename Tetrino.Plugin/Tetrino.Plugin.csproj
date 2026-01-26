@@ -1,0 +1,15 @@
+<Project Sdk="Dalamud.NET.Sdk/3.0.0">
+  <PropertyGroup>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <AssemblyName>TetrinoPlugin</AssemblyName>
+    <RootNamespace>Tetrino.Plugin</RootNamespace>
+    <DalamudPackagerProjectName>TetrinoPlugin</DalamudPackagerProjectName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <DalamudPluginManifest Include="TetrinoPlugin.json" />
+  </ItemGroup>
+</Project>
