@@ -1,5 +1,12 @@
 namespace Tetrino.Plugin;
 
+public enum GameStatus
+{
+    Stopped,
+    Running,
+    Paused,
+}
+
 public sealed class GameState
 {
     private const float BaseDropIntervalSeconds = 0.65f;
@@ -10,12 +17,14 @@ public sealed class GameState
     {
         Board = new GameBoard(10, 20);
         ActivePiece = CreateRandomPiece();
+        Status = GameStatus.Stopped;
     }
 
     public GameBoard Board { get; }
     public TetrominoInstance ActivePiece { get; private set; }
     public int Score { get; private set; }
     public int LinesCleared { get; private set; }
+    public GameStatus Status { get; private set; }
 
     public IEnumerable<GridPoint> ActivePieceBlocks =>
         TetrominoDefinitions.GetBlocks(ActivePiece.Type, ActivePiece.Rotation)
@@ -23,6 +32,11 @@ public sealed class GameState
 
     public void Update(float deltaSeconds, InputSnapshot input)
     {
+        if (Status != GameStatus.Running)
+        {
+            return;
+        }
+
         HandleInput(input);
 
         dropTimer += deltaSeconds;
@@ -118,6 +132,7 @@ public sealed class GameState
         if (!Board.CanPlace(ActivePiece))
         {
             Reset();
+            Status = GameStatus.Stopped;
         }
     }
 
@@ -128,11 +143,36 @@ public sealed class GameState
         return new TetrominoInstance(type, new GridPoint(3, -1), 0);
     }
 
+    public void Start()
+    {
+        if (Status == GameStatus.Stopped)
+        {
+            Reset();
+        }
+
+        Status = GameStatus.Running;
+    }
+
+    public void Pause()
+    {
+        if (Status == GameStatus.Running)
+        {
+            Status = GameStatus.Paused;
+        }
+    }
+
+    public void ResetGame()
+    {
+        Reset();
+        Status = GameStatus.Stopped;
+    }
+
     private void Reset()
     {
         Board.Clear();
         Score = 0;
         LinesCleared = 0;
         ActivePiece = CreateRandomPiece();
+        dropTimer = 0f;
     }
 }
