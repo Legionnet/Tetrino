@@ -114,6 +114,33 @@ public sealed class Plugin : IDalamudPlugin
 
         ImGui.Dummy(boardPixelSize);
         ImGui.End();
+
+        ImGui.SetNextWindowSize(new Vector2(220, 120), ImGuiCond.FirstUseEver);
+        if (!ImGui.Begin("Tetrino Controls"))
+        {
+            ImGui.End();
+            return;
+        }
+
+        ImGui.Text($"Status: {gameState.Status}");
+        if (ImGui.Button("Start"))
+        {
+            gameState.Start();
+        }
+
+        ImGui.SameLine();
+        if (ImGui.Button("Pause"))
+        {
+            gameState.Pause();
+        }
+
+        ImGui.SameLine();
+        if (ImGui.Button("Reset"))
+        {
+            gameState.ResetGame();
+        }
+
+        ImGui.End();
     }
 
     private void DrawBoardBackground(ImDrawListPtr drawList, Vector2 topLeft, Vector2 size)
