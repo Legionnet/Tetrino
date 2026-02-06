@@ -1,4 +1,4 @@
-<Project Sdk="Dalamud.NET.Sdk/3.0.0">
+<Project Sdk="Dalamud.NET.Sdk/14.0.1">
   <PropertyGroup>
     <TargetFramework>net8.0-windows</TargetFramework>
     <Nullable>enable</Nullable>
@@ -7,6 +7,12 @@
     <AssemblyName>TetrinoPlugin</AssemblyName>
     <RootNamespace>Tetrino.Plugin</RootNamespace>
     <DalamudPackagerProjectName>TetrinoPlugin</DalamudPackagerProjectName>
+    <Use_Dalamud_FFXIVClientStructs>false</Use_Dalamud_FFXIVClientStructs>
+    <Use_Dalamud_Newtonsoft_Json>false</Use_Dalamud_Newtonsoft_Json>
+    <Use_Dalamud_Lumina>false</Use_Dalamud_Lumina>
+    <Use_Dalamud_Lumina_Excel>false</Use_Dalamud_Lumina_Excel>
+    <Use_Dalamud_Serilog>false</Use_Dalamud_Serilog>
+    <Use_Dalamud_MSObjectPool>false</Use_Dalamud_MSObjectPool>
   </PropertyGroup>
 
   <ItemGroup>
