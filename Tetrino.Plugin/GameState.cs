@@ -5,13 +5,15 @@ public enum GameStatus
     Stopped,
     Running,
     Paused,
+    GameOver,
 }
 
 public sealed class GameState
 {
-    private const float BaseDropIntervalSeconds = 0.65f;
+    private const double BaseDropIntervalSeconds = 0.65;
     private readonly Random random = new();
-    private float dropTimer;
+    private const double SoftDropSeconds = 0.05;
+    private double dropProgress;
 
     public GameState()
     {
@@ -37,21 +39,6 @@ public sealed class GameState
             return;
         }
 
-        HandleInput(input);
-
-        dropTimer += deltaSeconds;
-        if (dropTimer >= BaseDropIntervalSeconds)
-        {
-            dropTimer = 0f;
-            if (!TryMove(0, 1))
-            {
-                LockPiece();
-            }
-        }
-    }
-
-    private void HandleInput(InputSnapshot input)
-    {
         if (input.MoveLeft)
         {
             TryMove(-1, 0);
@@ -73,11 +60,15 @@ public sealed class GameState
             return;
         }
 
-        if (input.SoftDrop)
+        var interval = input.SoftDrop ? SoftDropSeconds : BaseDropIntervalSeconds;
+        dropProgress += deltaSeconds / interval;
+        while (dropProgress >= 1.0)
         {
+            dropProgress -= 1.0;
             if (!TryMove(0, 1))
             {
                 LockPiece();
+                return;
             }
         }
     }
@@ -97,9 +88,16 @@ public sealed class GameState
     private void TryRotate()
     {
         var rotated = ActivePiece.WithRotation((ActivePiece.Rotation + 1) % 4);
-        if (Board.CanPlace(rotated))
+        // Try small horizontal kicks before rejecting a rotation at a wall.
+        ReadOnlySpan<int> offsets = [0, -1, 1, -2, 2];
+        foreach (var dx in offsets)
         {
-            ActivePiece = rotated;
+            var candidate = rotated.WithPosition(rotated.Position.Offset(dx, 0));
+            if (Board.CanPlace(candidate))
+            {
+                ActivePiece = candidate;
+                return;
+            }
         }
     }
 
@@ -114,6 +112,13 @@ public sealed class GameState
 
     private void LockPiece()
     {
+        dropProgress = 0;
+        if (ActivePieceBlocks.Any(block => block.Y < 0))
+        {
+            Status = GameStatus.GameOver;
+            return;
+        }
+
         Board.Place(ActivePiece);
         var cleared = Board.ClearCompletedLines();
         if (cleared > 0)
@@ -131,8 +136,7 @@ public sealed class GameState
         ActivePiece = CreateRandomPiece();
         if (!Board.CanPlace(ActivePiece))
         {
-            Reset();
-            Status = GameStatus.Stopped;
+            Status = GameStatus.GameOver;
         }
     }
 
@@ -145,7 +149,7 @@ public sealed class GameState
 
     public void Start()
     {
-        if (Status == GameStatus.Stopped)
+        if (Status is GameStatus.Stopped or GameStatus.GameOver)
         {
             Reset();
         }
@@ -173,6 +177,6 @@ public sealed class GameState
         Score = 0;
         LinesCleared = 0;
         ActivePiece = CreateRandomPiece();
-        dropTimer = 0f;
+        dropProgress = 0f;
     }
 }
