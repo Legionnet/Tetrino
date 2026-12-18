@@ -1,8 +1,11 @@
 using System.Numerics;
 using Dalamud.Game.ClientState.Keys;
+using Dalamud.Game.Command;
+using FFXIVClientStructs.FFXIV.Client.UI;
+using FFXIVClientStructs.FFXIV.Client.System.Framework;
 using Dalamud.Plugin;
 using Dalamud.Plugin.Services;
-using ImGuiNET;
+using Dalamud.Bindings.ImGui;
 
 namespace Tetrino.Plugin;
 
@@ -10,96 +13,125 @@ public sealed class Plugin : IDalamudPlugin
 {
     public string Name => "Tetrino Plugin";
 
-    private readonly IPluginLog pluginLog;
+    private const string Command = "/tetrino";
     private readonly IDalamudPluginInterface pluginInterface;
-    private readonly IFramework framework;
-    private readonly IKeyState keyState;
+    private readonly ICommandManager commands;
+    private readonly IKeyState keys;
     private readonly GameState gameState = new();
-    private readonly Dictionary<VirtualKey, bool> previousKeyState = new();
-    private DateTime lastUpdateTime = DateTime.UtcNow;
+    private bool visible;
+    private int lastFrame = -1;
 
-    public Plugin(IPluginLog pluginLog, IDalamudPluginInterface pluginInterface, IFramework framework, IKeyState keyState)
+    public Plugin(IDalamudPluginInterface pluginInterface, ICommandManager commands, IKeyState keys)
     {
-        this.pluginLog = pluginLog;
         this.pluginInterface = pluginInterface;
-        this.framework = framework;
-        this.keyState = keyState;
-        InitializeKeyTracking();
-        this.framework.Update += OnFrameworkUpdate;
-        this.pluginInterface.UiBuilder.Draw += DrawUi;
-        this.pluginLog.Information("Tetrino Plugin initialized.");
+        this.commands = commands;
+        this.keys = keys;
+        commands.AddHandler(Command, new CommandInfo((_, _) => SetVisible(!visible))
+        {
+            HelpMessage = "Show or hide Tetrino.",
+        });
+        pluginInterface.UiBuilder.OpenMainUi += Open;
+        pluginInterface.UiBuilder.Draw += DrawUi;
     }
 
     public void Dispose()
     {
-        framework.Update -= OnFrameworkUpdate;
+        commands.RemoveHandler(Command);
+        pluginInterface.UiBuilder.OpenMainUi -= Open;
         pluginInterface.UiBuilder.Draw -= DrawUi;
-        pluginLog.Information("Tetrino Plugin disposed.");
     }
 
-    private void InitializeKeyTracking()
-    {
-        var keys = new[]
-        {
-            VirtualKey.LEFT,
-            VirtualKey.RIGHT,
-            VirtualKey.DOWN,
-            VirtualKey.UP,
-            VirtualKey.SPACE,
-        };
+    private void Open() => SetVisible(true);
 
-        foreach (var key in keys)
-        {
-            previousKeyState[key] = false;
-        }
+    private void SetVisible(bool show)
+    {
+        visible = show;
+        if (!show)
+            gameState.Pause();
     }
 
-    private void OnFrameworkUpdate(IFramework _)
+    private static unsafe bool CanPlay()
     {
-        var now = DateTime.UtcNow;
-        var deltaSeconds = (float)(now - lastUpdateTime).TotalSeconds;
-        lastUpdateTime = now;
-
-        var input = CaptureInput();
-        gameState.Update(deltaSeconds, input);
-        UpdatePreviousKeys();
+        var framework = Framework.Instance();
+        var atk = RaptureAtkModule.Instance();
+        return ImGui.IsWindowFocused() && !ImGui.GetIO().WantTextInput
+            && framework != null && !framework->WindowInactive
+            && atk != null && !atk->IsTextInputActive();
     }
 
-    private InputSnapshot CaptureInput()
+    private void UpdateGame()
     {
-        var moveLeft = WasPressed(VirtualKey.LEFT);
-        var moveRight = WasPressed(VirtualKey.RIGHT);
-        var rotate = WasPressed(VirtualKey.UP);
-        var hardDrop = WasPressed(VirtualKey.SPACE);
-        var softDrop = keyState[VirtualKey.DOWN];
+        // Read ImGui's independent key history before clearing the game's bindings.
+        var input = new InputSnapshot(
+            ImGui.IsKeyPressed(ImGuiKey.LeftArrow, false),
+            ImGui.IsKeyPressed(ImGuiKey.RightArrow, false),
+            ImGui.IsKeyDown(ImGuiKey.DownArrow),
+            ImGui.IsKeyPressed(ImGuiKey.UpArrow, false),
+            ImGui.IsKeyPressed(ImGuiKey.Space, false));
 
-        return new InputSnapshot(moveLeft, moveRight, softDrop, rotate, hardDrop);
-    }
-
-    private bool WasPressed(VirtualKey key)
-    {
-        var isDown = keyState[key];
-        var wasDown = previousKeyState[key];
-        return isDown && !wasDown;
-    }
-
-    private void UpdatePreviousKeys()
-    {
-        foreach (var key in previousKeyState.Keys.ToList())
-        {
-            previousKeyState[key] = keyState[key];
-        }
+        keys[VirtualKey.LEFT] = false;
+        keys[VirtualKey.RIGHT] = false;
+        keys[VirtualKey.DOWN] = false;
+        keys[VirtualKey.UP] = false;
+        keys[VirtualKey.SPACE] = false;
+        gameState.Update(Math.Min(ImGui.GetIO().DeltaTime, 0.25f), input);
     }
 
     private void DrawUi()
     {
+        if (!visible)
+            return;
+
+        var frame = ImGui.GetFrameCount();
+        if (frame != lastFrame + 1)
+            gameState.Pause();
+        lastFrame = frame;
+
         ImGui.SetNextWindowSize(new Vector2(320, 520), ImGuiCond.FirstUseEver);
-        if (!ImGui.Begin("Tetrino"))
+        var expanded = ImGui.Begin("Tetrino", ref visible, ImGuiWindowFlags.NoNavInputs);
+        try
+        {
+            if (!expanded || !visible)
+            {
+                gameState.Pause();
+                return;
+            }
+
+            if (!CanPlay())
+                gameState.Pause();
+            else if (gameState.Status == GameStatus.Running)
+                UpdateGame();
+
+            var label = gameState.Status switch
+            {
+                GameStatus.Paused => "Resume",
+                GameStatus.GameOver => "Play again",
+                _ => "Start",
+            };
+            if (gameState.Status == GameStatus.Running)
+            {
+                if (ImGui.Button("Pause"))
+                    gameState.Pause();
+            }
+            else if (ImGui.Button(label) && CanPlay())
+            {
+                gameState.Start();
+            }
+
+            ImGui.SameLine();
+            if (ImGui.Button("Reset"))
+                gameState.ResetGame();
+            ImGui.Text(gameState.Status == GameStatus.GameOver ? "Game over" : gameState.Status.ToString());
+            DrawBoard();
+        }
+        finally
         {
             ImGui.End();
-            return;
         }
+    }
 
+    private void DrawBoard()
+    {
         ImGui.Text($"Score: {gameState.Score}");
         ImGui.Text($"Lines: {gameState.LinesCleared}");
         ImGui.Separator();
@@ -113,34 +145,6 @@ public sealed class Plugin : IDalamudPlugin
         DrawBoardCells(drawList, topLeft, cellSize);
 
         ImGui.Dummy(boardPixelSize);
-        ImGui.End();
-
-        ImGui.SetNextWindowSize(new Vector2(220, 120), ImGuiCond.FirstUseEver);
-        if (!ImGui.Begin("Tetrino Controls"))
-        {
-            ImGui.End();
-            return;
-        }
-
-        ImGui.Text($"Status: {gameState.Status}");
-        if (ImGui.Button("Start"))
-        {
-            gameState.Start();
-        }
-
-        ImGui.SameLine();
-        if (ImGui.Button("Pause"))
-        {
-            gameState.Pause();
-        }
-
-        ImGui.SameLine();
-        if (ImGui.Button("Reset"))
-        {
-            gameState.ResetGame();
-        }
-
-        ImGui.End();
     }
 
     private void DrawBoardBackground(ImDrawListPtr drawList, Vector2 topLeft, Vector2 size)
@@ -166,6 +170,9 @@ public sealed class Plugin : IDalamudPlugin
                 DrawCell(drawList, topLeft, cellSize, x, y, TetrominoDefinitions.GetColor(cellType.Value));
             }
         }
+
+        if (gameState.Status is GameStatus.GameOver or GameStatus.Stopped)
+            return;
 
         foreach (var block in gameState.ActivePieceBlocks)
         {

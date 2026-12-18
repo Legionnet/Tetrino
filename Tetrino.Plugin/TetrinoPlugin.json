@@ -1,13 +1,13 @@
 {
   "Author": "Tetrino Contributors",
   "Name": "Tetrino Plugin",
-  "Punchline": "Minimal Dalamud plugin scaffold.",
-  "Description": "Provides a minimal plugin entry point and manifest for a Dalamud plugin.",
+  "Punchline": "Play a falling-block puzzle with /tetrino.",
+  "Description": "Clear lines and track your score. Use /tetrino to open the board.",
   "InternalName": "TetrinoPlugin",
-  "AssemblyVersion": "0.1.0.0",
-  "DalamudApiLevel": 10,
+  "AssemblyVersion": "0.2.0.0",
+  "DalamudApiLevel": 15,
   "Tags": [
-    "sample",
-    "minimal"
+    "puzzle",
+    "game"
   ]
 }

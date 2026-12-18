@@ -86,7 +86,9 @@ public static class TetrominoDefinitions
     {
         var definition = Definitions[type];
         var shape = definition.Shape;
-        var rotationNormalized = ((rotation % 4) + 4) % 4;
+        // The square stays fixed. Only the long bar uses the full 4x4 pivot.
+        var rotationNormalized = type == PieceType.O ? 0 : ((rotation % 4) + 4) % 4;
+        var edge = type == PieceType.I ? 3 : 2;
 
         for (var y = 0; y < 4; y++)
         {
@@ -100,9 +102,9 @@ public static class TetrominoDefinitions
                 var rotated = rotationNormalized switch
                 {
                     0 => new GridPoint(x, y),
-                    1 => new GridPoint(3 - y, x),
-                    2 => new GridPoint(3 - x, 3 - y),
-                    3 => new GridPoint(y, 3 - x),
+                    1 => new GridPoint(edge - y, x),
+                    2 => new GridPoint(edge - x, edge - y),
+                    3 => new GridPoint(y, edge - x),
                     _ => new GridPoint(x, y),
                 };
 
