@@ -6,10 +6,10 @@ A falling-block puzzle plugin for FFXIV with Dalamud API 15.
 
 ## Install through Dalamud
 
-You need the public feed URL from the maintainer. The example below works only after the first release to a public repository named Tetrino-Releases.
+Copy this URL into Dalamud’s custom plugin repositories.
 
 ```text
-https://github.com/Legionnet/Tetrino-Releases/releases/latest/download/repo.json
+https://github.com/Legionnet/Tetrino/releases/latest/download/repo.json
 ```
 
 1. Disable any development copy of Tetrino to avoid loading it twice.
@@ -38,25 +38,10 @@ Run `dotnet run --project Tests` with .NET 10. The checks compile the gameplay s
 
 Pull requests and pushes to main build and test the plugin. Download the **Tetrino** workflow artifact to inspect the package. Only pushing a matching version tag publishes a release.
 
-**Private source setup.** Dalamud needs anonymous access to the feed and downloads. Releases in a private GitHub repository are private too. To distribute binaries while keeping the source private, complete these steps before tagging.
+GitHub Actions publishes directly to [Tetrino Releases](https://github.com/Legionnet/Tetrino/releases) using its built-in token. No separate repository or token is required.
 
-1. Create a separate public GitHub repository such as `Legionnet/Tetrino-Releases`. Initialize it with a README so it has a default branch. Use it exclusively for Tetrino releases.
-2. In the source repository under Settings → Secrets and variables → Actions, set the repository variable `DISTRIBUTION_REPO` to the public owner/repository name.
-3. Set the Actions secret `DISTRIBUTION_TOKEN` to a fine-grained GitHub token restricted to the distribution repository with Contents read/write. Keep credentials out of feed URLs.
-
-Without that variable the workflow uses the source repository and its built-in token. This supports private release testing or distribution from a public source repo.
-
-**First release.** After merging the workflow, run these commands on the tested version of main.
-
-```sh
-git switch main
-git pull --ff-only
-git tag v0.2.0
-git push origin v0.2.0
-```
-
-For later versions, increase Version in the project and AssemblyVersion in the manifest together. Tag the corresponding commit with `vX.Y.Z`. The workflow rejects tags that disagree with the packaged version. Use a new version for each update.
+For a new release, increase Version in the project and AssemblyVersion in the manifest together. Tag the corresponding commit with `vX.Y.Z`. The workflow rejects tags that disagree with the packaged version. Use a new version for each update.
 
 The release contains `latest.zip`, `icon.png` and `repo.json`. Copy the stable feed URL from the release job summary. Verify it and the linked ZIP open while signed out before sharing. The feed points to version-specific assets so cached entries still download the matching build.
 
-For local builds see [BUILDING.md](BUILDING.md). Run `python3 scripts/package.py Legionnet/Tetrino-Releases v0.2.0` after a Release build to preview the three files in `dist/` without publishing.
+For local builds see [BUILDING.md](BUILDING.md). Run `python3 scripts/package.py Legionnet/Tetrino v0.2.0` after a Release build to preview the three files in `dist/` without publishing.
