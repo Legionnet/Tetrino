@@ -1,0 +1,67 @@
+name: Build and release Tetrino
+on:
+  pull_request:
+  push:
+    branches: [main]
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      DALAMUD_HOME: /tmp/tetrino-dalamud
+      TARGET: ${{ vars.DISTRIBUTION_REPO || github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Run gameplay checks
+        run: dotnet run --project Tests -c Release
+      - name: Fetch stable Dalamud and build
+        run: |
+          curl -fsSL --retry 3 https://goatcorp.github.io/dalamud-distrib/latest.zip -o "$RUNNER_TEMP/dalamud.zip"
+          unzip -q "$RUNNER_TEMP/dalamud.zip" -d "$DALAMUD_HOME"
+          dotnet restore Tetrino.sln --locked-mode
+          dotnet build Tetrino.sln -c Release --no-restore
+      - name: Generate plugin repository
+        env:
+          TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
+        run: python3 scripts/package.py "$TARGET" "$TAG"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Tetrino
+          path: dist/
+          if-no-files-found: error
+
+  release:
+    needs: build
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency: tetrino-release
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Tetrino
+          path: dist
+      - name: Publish versioned assets
+        env:
+          TARGET: ${{ vars.DISTRIBUTION_REPO || github.repository }}
+          GH_TOKEN: ${{ vars.DISTRIBUTION_REPO && secrets.DISTRIBUTION_TOKEN || github.token }}
+        run: |
+          if [[ "$TARGET" == "$GITHUB_REPOSITORY" ]]; then
+            target="$GITHUB_SHA"
+          else
+            target=$(gh repo view "$TARGET" --json defaultBranchRef --jq .defaultBranchRef.name)
+          fi
+          gh release create "$GITHUB_REF_NAME" --repo "$TARGET" --target "$target" \
+            --title "Tetrino $GITHUB_REF_NAME" --notes "Dalamud package for Tetrino $GITHUB_REF_NAME." \
+            dist/latest.zip dist/icon.png dist/repo.json
+          echo "Feed: https://github.com/$TARGET/releases/latest/download/repo.json" >> "$GITHUB_STEP_SUMMARY"
